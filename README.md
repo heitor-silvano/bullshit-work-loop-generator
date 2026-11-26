@@ -42,4 +42,3 @@ python3 main.py --scenario hallucinated-deps
 ```
 
 Pressione **`Ctrl+C`** a qualquer momento para encerrar o loop e exibir o **Resumo Final da Sessão** (mostrando quantos dólares foram queimados para ter `0` bugs resolvidos e `0` linhas líquidas alteradas).
-# bullshit-work-loop-generator
