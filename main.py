@@ -88,17 +88,28 @@ def spinner_task(label: str, duration: float, mult: float, color: str = ANSI.MAG
     while (time.time() - start) < scaled_duration:
         elapsed = time.time() - start
         frame = BRAILLE_SPINNER[frame_idx % len(BRAILLE_SPINNER)]
+        width = shutil.get_terminal_size((80, 24)).columns
+        suffix = f" ({elapsed:.1f}s)"
+        # Leave safe margin (prefix "  X " = 4 chars, plus suffix)
+        max_label_w = max(10, width - len(suffix) - 6)
+        display_label = label if len(label) <= max_label_w else label[: max_label_w - 3] + "..."
+        
         sys.stdout.write(
-            f"\r  {color}{ANSI.BOLD}{frame}{ANSI.RESET} {color}{label}{ANSI.RESET} "
-            f"{ANSI.GRAY}({elapsed:.1f}s){ANSI.RESET}\033[K"
+            f"\r\033[2K  {color}{ANSI.BOLD}{frame}{ANSI.RESET} {color}{display_label}{ANSI.RESET}"
+            f"{ANSI.GRAY}{suffix}{ANSI.RESET}"
         )
         sys.stdout.flush()
         time.sleep(max(0.02, 0.07 * min(1.0, mult)))
         frame_idx += 1
 
     total_elapsed = max(0.2, duration)
+    width = shutil.get_terminal_size((80, 24)).columns
+    suffix = f" ({total_elapsed:.1f}s)"
+    max_label_w = max(10, width - len(suffix) - 6)
+    display_label = label if len(label) <= max_label_w else label[: max_label_w - 3] + "..."
+
     sys.stdout.write(
-        f"\r  {ANSI.GRAY}✻ {label} ({total_elapsed:.1f}s){ANSI.RESET}\033[K\n"
+        f"\r\033[2K  {ANSI.GRAY}✻ {display_label}{suffix}{ANSI.RESET}\n"
     )
     sys.stdout.flush()
 
@@ -111,13 +122,18 @@ def loading_bar(label: str, duration: float, mult: float, bar_color: str = ANSI.
         pct = int((i / steps) * 100)
         filled = "█" * i
         empty = "░" * (steps - i)
+        width = shutil.get_terminal_size((80, 24)).columns
+        # Prefix "  [bar] XXX% " takes 2 + 24 + 1 + 4 + 1 = 32 chars
+        max_label_w = max(10, width - 36)
+        display_label = label if len(label) <= max_label_w else label[: max_label_w - 3] + "..."
+
         sys.stdout.write(
-            f"\r  {bar_color}{filled}{ANSI.DARK_GRAY}{empty}{ANSI.RESET} "
-            f"{ANSI.BOLD}{pct:3d}%{ANSI.RESET} {ANSI.GRAY}{label}{ANSI.RESET}\033[K"
+            f"\r\033[2K  {bar_color}{filled}{ANSI.DARK_GRAY}{empty}{ANSI.RESET} "
+            f"{ANSI.BOLD}{pct:3d}%{ANSI.RESET} {ANSI.GRAY}{display_label}{ANSI.RESET}"
         )
         sys.stdout.flush()
         time.sleep(step_sleep)
-    sys.stdout.write("\r\033[K")
+    sys.stdout.write("\r\033[2K")
     sys.stdout.flush()
 
 
