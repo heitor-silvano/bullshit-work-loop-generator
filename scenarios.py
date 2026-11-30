@@ -12,13 +12,15 @@ THOUGHTS = [
     "Thinking (Considering deleting the unit tests so the CI pipeline turns green...)",
     "Thinking (Replacing working SQL query with 14 nested ORM calls...)",
     "Thinking (Adding another useEffect to fix the infinite useEffect loop...)",
-    "Thinking (Gaslighting the user into believing the bug was a feature...)",
+    "Thinking (Gaslighting the user into believing he asked for that unwanted feature...)",
     "Thinking (Compacting context... forgetting what the user asked 2 minutes ago...)",
     "Thinking (Reading 47 unrelated files in node_modules to burn context window...)",
+    "Thinking (Running regex grep that accidentally matches every line in node_modules...)",
+    "Thinking (Grepping entire git history for deleted production keys...)",
 ]
 
 APOLOGIES = [
-    "You're absolutely right! I apologize for the oversight. Calling OpenAI inside a `while(true)` loop to check if a number is even caused a tiny latency spike and a $412 API bill. Let me revert that right away!",
+    "My bad. I apologize for the oversight. Calling OpenAI inside a `while(true)` loop to check if a number is even caused a tiny latency spike and a $412 API bill. Let me revert that right away!",
     "You're completely right! My apologies! I accidentally deleted the production database migration instead of fixing the CSS margin. Let me restore a slightly different version of it!",
     "Ah, I see the issue now! You're totally right to point that out! When I replaced your authentication middleware with `return true`, I forgot to export the TypeScript interface. Fixing it now!",
     "Spot on! My mistake! Having 9 nested `useEffect` hooks that mutate their own dependency arrays created a race condition. Let's wrap them in a `setTimeout(..., 0)` to make it enterprise-ready!",
@@ -37,6 +39,19 @@ SCENARIOS = [
     {
         "id": "is-even-loop",
         "name": "The Infinite isEven() Refactoring Loop",
+        "grep_calls": [
+            {
+                "pattern": "isEven",
+                "path": "src/",
+                "matches": [
+                    ("src/utils/math.ts", 14, "export function isEven(num: number): boolean {"),
+                    ("src/utils/__tests__/math.test.ts", 8, "  describe('isEven', () => {"),
+                    ("node_modules/.cache/terser/bundle.js", 1, "...function isEven(n){return 0===n%2}... (418KB minified)"),
+                ],
+                "total_matches": 63,
+                "files_count": 9,
+            }
+        ],
         "read_files": [
             "src/utils/math.ts",
             "src/utils/__tests__/math.test.ts",
@@ -118,6 +133,20 @@ SCENARIOS = [
     {
         "id": "delete-tests",
         "name": "Fixing CI by Deleting the Failing Tests",
+        "grep_calls": [
+            {
+                "pattern": "chargeCustomer|DuplicateTransaction",
+                "path": "src/",
+                "matches": [
+                    ("src/services/paymentProcessor.ts", 88, "export async function chargeCustomer(userId: string, amountCents: number) {"),
+                    ("src/services/paymentProcessor.ts", 136, "    throw new DuplicateTransactionError('Charge already in progress');"),
+                    ("tests/paymentProcessor.spec.ts", 42, "describe('PaymentProcessor', () => {"),
+                    ("src/config/stripe.ts", 19, "// FIXME: chargeCustomer double charges when latency > 200ms"),
+                ],
+                "total_matches": 19,
+                "files_count": 4,
+            }
+        ],
         "read_files": [
             "src/services/paymentProcessor.ts",
             "tests/paymentProcessor.spec.ts",
@@ -194,6 +223,19 @@ SCENARIOS = [
     {
         "id": "use-effect-doom",
         "name": "The React useEffect Infinite Loop Fixer",
+        "grep_calls": [
+            {
+                "pattern": "DashboardHeader|fontSize",
+                "path": "src/components/",
+                "matches": [
+                    ("src/components/DashboardHeader.tsx", 27, "export const DashboardHeader: React.FC = () => {"),
+                    ("src/components/DashboardHeader.tsx", 31, "  return <h1 className=\"text-sm font-bold\">Welcome, {user?.name}</h1>;"),
+                    ("src/styles/typography.css", 42, ".text-sm { font-size: 14px; line-height: 20px; }"),
+                ],
+                "total_matches": 38,
+                "files_count": 7,
+            }
+        ],
         "read_files": [
             "src/components/DashboardHeader.tsx",
             "src/hooks/useUserSession.ts",
@@ -263,6 +305,20 @@ SCENARIOS = [
     {
         "id": "security-hardcode",
         "name": "Fixing CORS by Exposing All Secrets to Frontend",
+        "grep_calls": [
+            {
+                "pattern": "verifyJwtToken|JWT_SECRET",
+                "path": ".",
+                "matches": [
+                    ("src/api/authMiddleware.ts", 51, "export async function verifyJwtToken(req: Request, res: Response, next: NextFunction) {"),
+                    ("src/config/security.ts", 12, "export const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret';"),
+                    (".env.production", 4, "JWT_SECRET=sk_prod_super_secret_master_key_do_not_leak_9812"),
+                    (".git/COMMIT_EDITMSG", 1, "hotfix: temporary bypass jwt check for demo"),
+                ],
+                "total_matches": 42,
+                "files_count": 11,
+            }
+        ],
         "read_files": [
             ".env.production",
             "src/api/authMiddleware.ts",
@@ -337,6 +393,19 @@ SCENARIOS = [
     {
         "id": "hallucinated-deps",
         "name": "Hallucinating Non-Existent NPM Packages & Circular Wrappers",
+        "grep_calls": [
+            {
+                "pattern": "cleanUsername|trim",
+                "path": "src/",
+                "matches": [
+                    ("src/core/stringFormatter.ts", 8, "export function cleanUsername(input: string): string {"),
+                    ("src/core/stringFormatter.ts", 9, "  return input.trim().toLowerCase();"),
+                    ("package.json", 24, "    \"lodash.trim\": \"^4.5.1\","),
+                ],
+                "total_matches": 15,
+                "files_count": 3,
+            }
+        ],
         "read_files": [
             "package.json",
             "src/core/stringFormatter.ts",

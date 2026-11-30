@@ -9,13 +9,25 @@ everything back to where it started while burning tokens and money.
 
 import argparse
 import itertools
+import os
 import random
+import re
 import shutil
 import sys
 import time
 from typing import Dict, List, Any
 
-from scenarios import SCENARIOS, THOUGHTS, SUCCESS_QUOTES
+# Ensure project directory is always in sys.path even when called via symlink or external CWD
+PROJECT_DIR = os.path.dirname(os.path.realpath(__file__))
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
+
+from scenarios import SCENARIOS as IRONIC_SCENARIOS, THOUGHTS as IRONIC_THOUGHTS, SUCCESS_QUOTES as IRONIC_QUOTES
+from serious_scenarios import (
+    SERIOUS_SCENARIOS,
+    SERIOUS_THOUGHTS,
+    SERIOUS_SUCCESS_QUOTES,
+)
 
 
 # ANSI Color & Style Palette
@@ -160,17 +172,85 @@ def typewriter_speak(text: str, mult: float, prefix_icon: str = "●", color: st
     sleep_scaled(0.35, mult)
 
 
-def render_banner() -> None:
+def render_banner(mode: str = "ironic") -> None:
     width = get_term_width()
     border = "─" * (width - 2)
     print(f"\n{ANSI.ORANGE}╭{border}╮{ANSI.RESET}")
-    title = f"  {ANSI.BOLD}{ANSI.ORANGE}✻ VibeCode Agent CLI{ANSI.RESET} {ANSI.GRAY}v4.20.0-enterprise-turbo{ANSI.RESET}"
-    model = f"  {ANSI.GRAY}Model:{ANSI.RESET} {ANSI.MAGENTA}claude-9-opus-overengineer-max-thinking (200k context){ANSI.RESET}"
-    mode = f"  {ANSI.GRAY}Mode:{ANSI.RESET}  {ANSI.GREEN}● YOLO Auto-Approve All File Deletions & Prod Writes{ANSI.RESET}"
+    if mode == "serious":
+        title = f"  {ANSI.BOLD}{ANSI.CYAN}✻ Enterprise Autonomous Refactor Engine (BS){ANSI.RESET} {ANSI.GRAY}v4.20.0-lts{ANSI.RESET}"
+        model = f"  {ANSI.GRAY}Model:{ANSI.RESET} {ANSI.MAGENTA}claude-3-7-sonnet-enterprise-high-reasoning (200k context){ANSI.RESET}"
+        mode_str = f"  {ANSI.GRAY}Mode:{ANSI.RESET}  {ANSI.GREEN}● Automated Code Quality Remediation & Contract Verification{ANSI.RESET}"
+    else:
+        title = f"  {ANSI.BOLD}{ANSI.ORANGE}✻ VibeCode Agent CLI{ANSI.RESET} {ANSI.GRAY}v4.20.0-enterprise-turbo{ANSI.RESET}"
+        model = f"  {ANSI.GRAY}Model:{ANSI.RESET} {ANSI.MAGENTA}claude-9-opus-overengineer-max-thinking (200k context){ANSI.RESET}"
+        mode_str = f"  {ANSI.GRAY}Mode:{ANSI.RESET}  {ANSI.GREEN}● Auto-Approve All File Deletions & Prod Writes{ANSI.RESET}"
     print(f"{ANSI.ORANGE}│{ANSI.RESET}{title}")
     print(f"{ANSI.ORANGE}│{ANSI.RESET}{model}")
-    print(f"{ANSI.ORANGE}│{ANSI.RESET}{mode}")
+    print(f"{ANSI.ORANGE}│{ANSI.RESET}{mode_str}")
     print(f"{ANSI.ORANGE}╰{border}╯{ANSI.RESET}\n")
+
+
+def highlight_pattern(text: str, pattern: str) -> str:
+    """Highlight matched pattern terms in bold yellow (similar to ripgrep)."""
+    try:
+        parts = [re.escape(p.strip()) for p in pattern.split("|") if p.strip()]
+        if not parts:
+            return text
+        regex = re.compile(f"({'|'.join(parts)})", re.IGNORECASE)
+        return regex.sub(lambda m: f"{ANSI.BOLD}{ANSI.YELLOW}{m.group(0)}{ANSI.RESET}", text)
+    except Exception:
+        return text
+
+
+def format_grep_match(fpath: str, line_no: int, content: str, pattern: str, max_w: int) -> str:
+    """Format and truncate a single grep match line cleanly."""
+    avail_w = max(20, max_w - len(fpath) - len(str(line_no)) - 8)
+    if len(content) > avail_w:
+        content = content[: avail_w - 3] + "..."
+    hl_content = highlight_pattern(content, pattern)
+    return (
+        f"    {ANSI.BLUE}{fpath}{ANSI.DARK_GRAY}:{ANSI.YELLOW}{line_no}{ANSI.DARK_GRAY}:{ANSI.RESET} {hl_content}"
+    )
+
+
+def render_grep_calls(grep_calls: List[Dict[str, Any]], mult: float, stats: SessionStats) -> None:
+    """Render satirical grep/ripgrep searches with matched lines and token consumption."""
+    width = get_term_width()
+    for grep_data in grep_calls:
+        pattern = grep_data.get("pattern", "")
+        path = grep_data.get("path", ".")
+        matches = grep_data.get("matches", [])
+        total_matches = grep_data.get("total_matches", len(matches))
+        files_count = grep_data.get("files_count", 1)
+
+        spinner_task(
+            f'Grep(pattern="{pattern}", path="{path}")',
+            random.uniform(0.45, 0.9),
+            mult,
+            color=ANSI.CYAN,
+        )
+
+        tokens_added = total_matches * 38 + random.randint(320, 940)
+        stats.tokens_used += tokens_added
+        stats.cost_usd += round(tokens_added * 0.000015, 3)
+
+        for match in matches:
+            if isinstance(match, (list, tuple)) and len(match) == 3:
+                fpath, line_no, content = match
+            elif isinstance(match, dict):
+                fpath = match.get("file", "")
+                line_no = match.get("line", 0)
+                content = match.get("content", "")
+            else:
+                continue
+
+            print(format_grep_match(fpath, line_no, content, pattern, width))
+            sleep_scaled(0.06, mult)
+
+        print(
+            f"    {ANSI.GRAY}⎿  Found {total_matches} matches across {files_count} files (added +{tokens_added:,} tokens to context){ANSI.RESET}"
+        )
+        sleep_scaled(0.2, mult)
 
 
 def render_file_reads(files: List[str], mult: float, stats: SessionStats) -> None:
@@ -303,7 +383,7 @@ def render_bash_test_success(cmd: str, mult: float) -> None:
     sleep_scaled(0.35, mult)
 
 
-def render_status_bar(stats: SessionStats, mult: float) -> None:
+def render_status_bar(stats: SessionStats, mult: float, mode: str = "ironic") -> None:
     stats.tokens_used += random.randint(18_500, 45_000)
     cost_delta = round(random.uniform(0.45, 1.35), 2)
     stats.cost_usd += cost_delta
@@ -313,43 +393,77 @@ def render_status_bar(stats: SessionStats, mult: float) -> None:
     line = "─" * width
 
     if stats.context_pct >= 92:
-        print(f"\n  {ANSI.YELLOW}⚠ Context window at {stats.context_pct}% capacity. Auto-compacting conversation history...{ANSI.RESET}")
-        loading_bar("Forgetting original user prompt & CLAUDE.md rules...", 1.1, mult, bar_color=ANSI.MAGENTA)
+        if mode == "serious":
+            print(f"\n  {ANSI.CYAN}ℹ Context window threshold at {stats.context_pct}%. Compacting semantic dependency graph...{ANSI.RESET}")
+            loading_bar("Pruning intermediate AST cache & symbol indices...", 1.1, mult, bar_color=ANSI.CYAN)
+        else:
+            print(f"\n  {ANSI.YELLOW}⚠ Context window at {stats.context_pct}% capacity. Auto-compacting conversation history...{ANSI.RESET}")
+            loading_bar("Forgetting original user prompt & CLAUDE.md rules...", 1.1, mult, bar_color=ANSI.MAGENTA)
         stats.context_pct = random.randint(52, 68)
 
     net_lines = stats.lines_added - stats.lines_removed
     print(f"\n{ANSI.DARK_GRAY}{line}{ANSI.RESET}")
-    print(
-        f"  {ANSI.GRAY}Tokens:{ANSI.RESET} {ANSI.CYAN}{stats.tokens_used:,}{ANSI.RESET}  │  "
-        f"{ANSI.GRAY}Session Cost:{ANSI.RESET} {ANSI.YELLOW}${stats.cost_usd:.2f}{ANSI.RESET} {ANSI.RED}(+${cost_delta:.2f}){ANSI.RESET}  │  "
-        f"{ANSI.GRAY}Lines:{ANSI.RESET} {ANSI.GREEN}+{stats.lines_added}{ANSI.RESET}/{ANSI.RED}-{stats.lines_removed}{ANSI.RESET} "
-        f"{ANSI.GRAY}(Net: {net_lines:+d}){ANSI.RESET}  │  "
-        f"{ANSI.GRAY}Apologies:{ANSI.RESET} {ANSI.MAGENTA}{stats.apologies_count}{ANSI.RESET}"
-    )
+    if mode == "serious":
+        print(
+            f"  {ANSI.GRAY}Tokens:{ANSI.RESET} {ANSI.CYAN}{stats.tokens_used:,}{ANSI.RESET}  │  "
+            f"{ANSI.GRAY}Compute Cost:{ANSI.RESET} {ANSI.YELLOW}${stats.cost_usd:.2f}{ANSI.RESET} {ANSI.RED}(+${cost_delta:.2f}){ANSI.RESET}  │  "
+            f"{ANSI.GRAY}Code Delta:{ANSI.RESET} {ANSI.GREEN}+{stats.lines_added}{ANSI.RESET}/{ANSI.RED}-{stats.lines_removed}{ANSI.RESET} "
+            f"{ANSI.GRAY}(Net: {net_lines:+d}){ANSI.RESET}  │  "
+            f"{ANSI.GRAY}Remediations:{ANSI.RESET} {ANSI.MAGENTA}{stats.apologies_count}{ANSI.RESET}"
+        )
+    else:
+        print(
+            f"  {ANSI.GRAY}Tokens:{ANSI.RESET} {ANSI.CYAN}{stats.tokens_used:,}{ANSI.RESET}  │  "
+            f"{ANSI.GRAY}Session Cost:{ANSI.RESET} {ANSI.YELLOW}${stats.cost_usd:.2f}{ANSI.RESET} {ANSI.RED}(+${cost_delta:.2f}){ANSI.RESET}  │  "
+            f"{ANSI.GRAY}Lines:{ANSI.RESET} {ANSI.GREEN}+{stats.lines_added}{ANSI.RESET}/{ANSI.RED}-{stats.lines_removed}{ANSI.RESET} "
+            f"{ANSI.GRAY}(Net: {net_lines:+d}){ANSI.RESET}  │  "
+            f"{ANSI.GRAY}Apologies:{ANSI.RESET} {ANSI.MAGENTA}{stats.apologies_count}{ANSI.RESET}"
+        )
     print(f"{ANSI.DARK_GRAY}{line}{ANSI.RESET}\n")
     sleep_scaled(0.5, mult)
 
 
-def run_cycle(scenario: Dict[str, Any], mult: float, stats: SessionStats) -> None:
+def run_cycle(
+    scenario: Dict[str, Any],
+    mult: float,
+    stats: SessionStats,
+    mode: str = "ironic",
+    thoughts_pool: List[str] = None,
+    quotes_pool: List[str] = None,
+) -> None:
+    if thoughts_pool is None:
+        thoughts_pool = IRONIC_THOUGHTS
+    if quotes_pool is None:
+        quotes_pool = IRONIC_QUOTES
+
     # 1. Deep Over-thinking phase
-    thought_1 = random.choice(THOUGHTS)
+    thought_1 = random.choice(thoughts_pool)
     spinner_task(thought_1, random.uniform(1.1, 2.0), mult, color=ANSI.MAGENTA)
 
-    # 2. Reading files to burn context tokens
+    # 2. Grep search across codebase
+    if "grep_calls" in scenario:
+        render_grep_calls(scenario["grep_calls"], mult, stats)
+
+    # 3. Reading files to burn context tokens
     render_file_reads(scenario["read_files"], mult, stats)
 
-    # 3. Announce over-engineered solution
+    # 4. Announce solution
     typewriter_speak(scenario["initial_speak"], mult, prefix_icon="●", color=ANSI.WHITE)
 
-    # 4. Apply forward diff (adding bloated/broken code)
+    # 5. Apply forward diff
     render_diff_block(scenario["forward_diff"], mult, stats, is_revert=False)
 
-    # 5. Run tests -> Spectacular Failure
+    # 6. Run tests -> Failure
     render_bash_test_failure(scenario["test_cmd"], scenario["test_output"], mult)
 
-    # 6. Panic thinking + Enthusiastic Apology ("You're absolutely right!")
+    # 7. Panic thinking + Apology / Remediation
+    panic_msg = (
+        "Thinking (Analyzing test regression... generating architectural mitigation patch...)"
+        if mode == "serious"
+        else "Thinking (Detecting catastrophic failure... formulating enthusiastic apology...)"
+    )
     spinner_task(
-        "Thinking (Detecting catastrophic failure... formulating enthusiastic apology...)",
+        panic_msg,
         random.uniform(0.9, 1.6),
         mult,
         color=ANSI.ORANGE,
@@ -357,83 +471,146 @@ def run_cycle(scenario: Dict[str, Any], mult: float, stats: SessionStats) -> Non
     stats.apologies_count += 1
     typewriter_speak(scenario["apology"], mult, prefix_icon="✦", color=ANSI.YELLOW)
 
-    # 7. Revert diff back to square one (or delete the tests)
+    # 8. Revert diff back to square one
     render_diff_block(scenario["revert_diff"], mult, stats, is_revert=True)
 
-    # 8. Re-run tests -> Fake green check
+    # 9. Re-run tests -> Success check
     render_bash_test_success(scenario["test_cmd"], mult)
 
-    # 9. Victory lap quote
-    typewriter_speak(random.choice(SUCCESS_QUOTES), mult, prefix_icon="✔", color=ANSI.GREEN)
+    # 10. Victory quote
+    typewriter_speak(random.choice(quotes_pool), mult, prefix_icon="✔", color=ANSI.GREEN)
 
-    # 10. Status bar & token burn summary
+    # 11. Status bar & token burn summary
     stats.cycles_completed += 1
-    render_status_bar(stats, mult)
+    render_status_bar(stats, mult, mode=mode)
 
 
-def print_exit_summary(stats: SessionStats) -> None:
+def print_exit_summary(stats: SessionStats, mode: str = "ironic") -> None:
     width = get_term_width()
     border = "═" * (width - 2)
     net = stats.lines_added - stats.lines_removed
     print(f"\n\n{ANSI.CYAN}╔{border}╗{ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  {ANSI.BOLD}{ANSI.WHITE}🛑 AI AGENT WORK LOOP TERMINATED — SESSION SUMMARY{ANSI.RESET}")
-    print(f"{ANSI.CYAN}╠{border}╣{ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total Cycles Completed:{ANSI.RESET}    {ANSI.BOLD}{stats.cycles_completed}{ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Code Changes:{ANSI.RESET}              {ANSI.GREEN}+{stats.lines_added} added{ANSI.RESET} / {ANSI.RED}-{stats.lines_removed} removed{ANSI.RESET} {ANSI.YELLOW}(Net Progress: {net:+d} lines){ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}'You're Right!' Apologies:{ANSI.RESET} {ANSI.MAGENTA}{stats.apologies_count} enthusiastic apologies{ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total Tokens Burned:{ANSI.RESET}       {ANSI.CYAN}{stats.tokens_used:,} tokens{ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total API Bill:{ANSI.RESET}            {ANSI.BRIGHT_RED}${stats.cost_usd:.2f} USD{ANSI.RESET}")
-    print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Actual Bugs Fixed:{ANSI.RESET}         {ANSI.BOLD}0{ANSI.RESET}")
+    if mode == "serious":
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  {ANSI.BOLD}{ANSI.WHITE}🛑 AUTOMATED REFACTORING ENGINE — EXECUTION REPORT{ANSI.RESET}")
+        print(f"{ANSI.CYAN}╠{border}╣{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total Cycles Completed:{ANSI.RESET}    {ANSI.BOLD}{stats.cycles_completed}{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Code Transformations:{ANSI.RESET}      {ANSI.GREEN}+{stats.lines_added} added{ANSI.RESET} / {ANSI.RED}-{stats.lines_removed} removed{ANSI.RESET} {ANSI.YELLOW}(Net Delta: {net:+d} lines){ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Remediation Passes:{ANSI.RESET}        {ANSI.MAGENTA}{stats.apologies_count} corrective passes applied{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total Tokens Evaluated:{ANSI.RESET}    {ANSI.CYAN}{stats.tokens_used:,} tokens{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Allocated Compute Cost:{ANSI.RESET}    {ANSI.BRIGHT_RED}${stats.cost_usd:.2f} USD{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Unresolved Regressions:{ANSI.RESET}    {ANSI.BOLD}0{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Architecture Invariants:{ANSI.RESET}   {ANSI.GREEN}PASS (100% compliant){ANSI.RESET}")
+    else:
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  {ANSI.BOLD}{ANSI.WHITE}🛑 AI AGENT WORK LOOP TERMINATED — SESSION SUMMARY{ANSI.RESET}")
+        print(f"{ANSI.CYAN}╠{border}╣{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total Cycles Completed:{ANSI.RESET}    {ANSI.BOLD}{stats.cycles_completed}{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Code Changes:{ANSI.RESET}              {ANSI.GREEN}+{stats.lines_added} added{ANSI.RESET} / {ANSI.RED}-{stats.lines_removed} removed{ANSI.RESET} {ANSI.YELLOW}(Net Progress: {net:+d} lines){ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}'You're Right!' Apologies:{ANSI.RESET} {ANSI.MAGENTA}{stats.apologies_count} enthusiastic apologies{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total Tokens Burned:{ANSI.RESET}       {ANSI.CYAN}{stats.tokens_used:,} tokens{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Total API Bill:{ANSI.RESET}            {ANSI.BRIGHT_RED}${stats.cost_usd:.2f} USD{ANSI.RESET}")
+        print(f"{ANSI.CYAN}║{ANSI.RESET}  • {ANSI.GRAY}Actual Bugs Fixed:{ANSI.RESET}         {ANSI.BOLD}0{ANSI.RESET}")
     print(f"{ANSI.CYAN}╚{border}╝{ANSI.RESET}\n")
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Satirical AI Coding CLI Work Loop Generator for videos & B-roll."
+        prog="bs",
+        description="Bullshit Work Loop Generator (BS) - Autonomous AI coding agent simulator.",
     )
-    parser.add_argument(
+    subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
+
+    start_parser = subparsers.add_parser("start", help="Start the autonomous code loop")
+    mode_group = start_parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "-i",
+        "--ironic",
+        action="store_true",
+        help="Run in ironic / satirical mode with humorous outputs (default).",
+    )
+    mode_group.add_argument(
+        "-s",
+        "--serious",
+        action="store_true",
+        help="Run in serious corporate mode with professional engineering outputs.",
+    )
+    start_parser.add_argument(
         "--speed",
         choices=["slow", "normal", "fast", "turbo"],
         default="normal",
-        help="Animation speed preset (default: normal). Use 'fast' for snappy video recording.",
+        help="Animation speed preset (default: normal).",
     )
-    parser.add_argument(
+    start_parser.add_argument(
         "--scenario",
-        choices=["all"] + [s["id"] for s in SCENARIOS],
         default="all",
-        help="Run a specific satirical scenario or loop through 'all' (default: all).",
+        help="Run a specific scenario by id or 'all' (default: all).",
     )
-    parser.add_argument(
+    start_parser.add_argument(
         "--max-cycles",
         type=int,
         default=0,
-        help="Stop automatically after N cycles (0 = infinite loop until Ctrl+C).",
+        help="Stop automatically after N cycles (0 = infinite loop).",
     )
-    return parser.parse_args()
+
+    # Normalize argv so 'bs start', 'bs -s', 'bs -i', or 'bs' work consistently
+    raw_args = list(sys.argv[1:])
+    if not raw_args:
+        raw_args = ["start"]
+    elif raw_args[0] not in ["start", "-h", "--help", "version", "--version"] and not raw_args[0].startswith("--scenario"):
+        raw_args = ["start"] + raw_args
+
+    args = parser.parse_args(raw_args)
+    return args
 
 
 def main() -> None:
     args = parse_args()
-    mult = SPEED_MULTIPLIERS[args.speed]
+
+    mode = "serious" if getattr(args, "serious", False) else "ironic"
+    mult = SPEED_MULTIPLIERS.get(getattr(args, "speed", "normal"), 1.0)
     stats = SessionStats()
 
-    if args.scenario == "all":
-        pool = list(SCENARIOS)
+    if mode == "serious":
+        scenarios_list = SERIOUS_SCENARIOS
+        thoughts_pool = SERIOUS_THOUGHTS
+        quotes_pool = SERIOUS_SUCCESS_QUOTES
     else:
-        pool = [s for s in SCENARIOS if s["id"] == args.scenario]
+        scenarios_list = IRONIC_SCENARIOS
+        thoughts_pool = IRONIC_THOUGHTS
+        quotes_pool = IRONIC_QUOTES
 
-    render_banner()
+    scenario_arg = getattr(args, "scenario", "all")
+    if scenario_arg == "all":
+        pool = list(scenarios_list)
+    else:
+        pool = [s for s in scenarios_list if s["id"] == scenario_arg]
+        if not pool:
+            pool = list(scenarios_list)
 
+    render_banner(mode=mode)
+
+    max_cycles = getattr(args, "max_cycles", 0)
     try:
         cycle_iter = itertools.cycle(pool)
         for scenario in cycle_iter:
-            run_cycle(scenario, mult, stats)
-            if args.max_cycles > 0 and stats.cycles_completed >= args.max_cycles:
+            run_cycle(
+                scenario,
+                mult,
+                stats,
+                mode=mode,
+                thoughts_pool=thoughts_pool,
+                quotes_pool=quotes_pool,
+            )
+            if max_cycles > 0 and stats.cycles_completed >= max_cycles:
                 break
     except KeyboardInterrupt:
         pass
     finally:
-        print_exit_summary(stats)
+        print_exit_summary(stats, mode=mode)
+
+
+def cli() -> None:
+    """Console script entrypoint."""
+    main()
 
 
 if __name__ == "__main__":
