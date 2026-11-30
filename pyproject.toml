@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bullshit-work-loop"
+version = "0.2.0"
+description = "Autonomous AI coding agent work loop simulator (ironic & serious modes)"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.scripts]
+bs = "main:cli"
+
+[tool.setuptools]
+py-modules = ["main", "scenarios", "serious_scenarios"]
